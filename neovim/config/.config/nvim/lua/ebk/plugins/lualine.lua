@@ -37,7 +37,7 @@ return {
           lualine_y = {},
           lualine_z = {}
         },
-        extensions = { "neo-tree" },
+        extensions = { "neo-tree", "trouble" },
       })
 
       vim.api.nvim_create_augroup("lualine_augroup", { clear = true })
