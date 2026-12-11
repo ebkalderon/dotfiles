@@ -17,7 +17,7 @@ return {
       {
         "<leader>xX",
         "<cmd>Trouble diagnostics toggle filter.buf=0<cr>",
-        desc = "Buffer Diagnostcs (Trouble)",
+        desc = "Buffer Diagnostics (Trouble)",
       },
       {
         "<leader>cs",
