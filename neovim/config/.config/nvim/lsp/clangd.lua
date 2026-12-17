@@ -2,14 +2,37 @@
 ---
 --- https://clangd.llvm.org/installation.html
 ---
---- - **NOTE:** Clang >= 11 is recommended! See [#23](https://github.com/neovim/nvim-lspconfig/issues/23).
---- - If `compile_commands.json` lives in a build directory, you should symlink
----   it to the root of your source tree.
----   ```
----   ln -s /path/to/myproject/build/compile_commands.json /path/to/myproject/
----   ```
+--- - NOTE: Clang >= 11 is recommended! See [#23](https://github.com/neovim/nvim-lspconfig/issues/23).
 --- - clangd relies on a [JSON compilation database](https://clang.llvm.org/docs/JSONCompilationDatabase.html)
----   specified as compile_commands.json, see https://clangd.llvm.org/installation#compile_commandsjson
+---   named `compile_commands.json`, see https://clangd.llvm.org/installation#compile_commandsjson
+--- - If `compile_commands.json` doesn't exist in the project root directory
+---   nor in a `build` directory, symlink it to either one of those locations:
+---   ```
+---   ln -s /path/to/myproject/non_standard/compile_commands.json /path/to/myproject/
+---   ```
+
+---@param opts vim.api.keyset.create_user_command.command_args
+local function generate_compile_commands(client, opts)
+  local root = client.root_dir or vim.fn.getcwd()
+  local cmd = { "cmake", "-S", root, "-B", root .. "/build", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON" }
+
+  if opts.args ~= '' then
+    vim.list_extend(cmd, { "--preset", opts.args })
+  end
+
+  local function on_exit(result)
+    vim.schedule(function()
+      if result.code == 0 then
+        vim.notify("compile_commands.json updated", vim.log.levels.INFO)
+        vim.cmd("lsp restart clangd")
+      else
+        vim.notify("CMake failed:\n" .. result.stderr, vim.log.levels.ERROR)
+      end
+    end)
+  end
+
+  vim.system(cmd, { text = true }, on_exit)
+end
 
 -- https://clangd.llvm.org/extensions.html#switch-between-sourceheader
 local function switch_source_header(bufnr, client)
@@ -103,6 +126,10 @@ return {
     end
   end,
   on_attach = function(client, bufnr)
+    vim.api.nvim_buf_create_user_command(bufnr, "LspClangdCMakeGen", function(opts)
+      generate_compile_commands(client, opts)
+    end, { desc = "Generate compile_commands.json with CMake", nargs = "?" })
+
     vim.api.nvim_buf_create_user_command(bufnr, "LspClangdSwitchSourceHeader", function()
       switch_source_header(bufnr, client)
     end, { desc = "Switch between source/header" })
